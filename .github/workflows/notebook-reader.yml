@@ -1,0 +1,27 @@
+name: Personal Notebook 1.1 verification
+on:
+  push:
+    branches: [personal-notebook-reader-check-1-1]
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sign and verify the APK
+        run: |
+          python3 -m venv --system-site-packages "$RUNNER_TEMP/notebook-python"
+          P="$RUNNER_TEMP/notebook-python/bin/python"
+          "$P" -c "import cryptography" || "$P" -m pip install cryptography
+          "$P" notebook-build/package.py
+      - name: Test the bundled notebook with Chromium
+        run: node notebook-build/reader-check.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Personal-Notebook-Plus-1.1
+          path: Personal-Notebook-Plus-1.1.apk
+          retention-days: 3
