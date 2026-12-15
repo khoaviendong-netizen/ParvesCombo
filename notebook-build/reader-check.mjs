@@ -35,7 +35,7 @@ try {
   }
   async function expect(expr,label){
     for(let i=0;i<120;i++){if(await run('!!('+expr+')'))return;await delay(50)}
-    throw Error(label+' • '+(await run('document.body.innerText.slice(0,300)')));
+    throw Error(label+' • '+JSON.stringify(await run('({screen:document.body.innerText.slice(0,120),pin:document.querySelector("[data-a=readerPin]")?.outerHTML.slice(0,190),active:document.activeElement?.id,trace:window.qaTrace?.slice(-12),error:document.getElementById("toast")?.innerText})')));
   }
   async function touchXY(x,y){
     await cdp('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
@@ -52,6 +52,7 @@ try {
   await cdp('Emulation.setTouchEmulationEnabled',{enabled:true});
   await cdp('Page.navigate',{url:'http://127.0.0.1:'+server.address().port+'/'});
   await expect('document.querySelector("[data-a=new]")','Home');
+  await run('window.qaTrace=[];for(const evt of ["pointerdown","pointerup","click"]){document.addEventListener(evt,e=>window.qaTrace.push([evt,e.target.closest("[data-a]")?.dataset.a||e.target.id||e.target.tagName]),true)}');
   await action('new');await action('write');
   await expect('document.activeElement.id==="write"','New note opens an editor');
   await run('document.getElementById("title").value="Long test"; const wr=document.getElementById("write"); wr.textContent=Array.from({length:350},(_,i)=>"Paragraph "+i+". Reader scroll.").join("\\n"); wr.dispatchEvent(new InputEvent("input",{bubbles:true}))');
@@ -63,6 +64,8 @@ try {
   await cdp('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
   await expect('document.querySelector("#readPad").scrollTop>40','Real touch scroll');
   await expect(readerOnly,'Scrolling leaves the keyboard target disabled');
+  // Wait until the native inertial scroll finishes before sending a separate gesture to a toolbar button.
+  for(let i=0,last=-1;i<50;i++){let y=await run('document.getElementById("readPad").scrollTop');if(y===last)break;last=y;await delay(100)}
   await action('readerPin');await expect('document.querySelector("[data-a=readerPin].sel")','Pin');
   await expect(readerOnly,'Pin keeps reading mode');
   assert(await run('document.querySelector("[data-a=readerEdit]").previousElementSibling.id==="readPin"'),'Pencil sits next to the pin');

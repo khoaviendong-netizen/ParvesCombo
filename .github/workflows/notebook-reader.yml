@@ -1,27 +1,31 @@
-name: Personal Notebook 1.1 verification
+name: Verify Personal Notebook reader
 on:
   push:
     branches: [personal-notebook-reader-check-1-1]
-
 permissions:
   contents: read
-
 jobs:
-  android:
+  browser:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 6
     steps:
       - uses: actions/checkout@v4
-      - name: Sign and verify the APK
-        run: |
-          python3 -m venv --system-site-packages "$RUNNER_TEMP/notebook-python"
-          P="$RUNNER_TEMP/notebook-python/bin/python"
-          "$P" -c "import cryptography" || "$P" -m pip install cryptography
-          "$P" notebook-build/package.py
-      - name: Test the bundled notebook with Chromium
+      - name: Exercise note reading and editing with real touch input
         run: node notebook-build/reader-check.mjs
-      - uses: actions/upload-artifact@v4
+  android-12:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enable emulator acceleration
+        run: |
+          if [ -e /dev/kvm ]; then sudo chmod a+rw /dev/kvm; fi
+      - name: Install and test the keyboard on Android 12
+        uses: reactivecircus/android-emulator-runner@v2
         with:
-          name: Personal-Notebook-Plus-1.1
-          path: Personal-Notebook-Plus-1.1.apk
-          retention-days: 3
+          api-level: 31
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: python3 notebook-build/device-check.py
